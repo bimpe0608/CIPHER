@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local PyCharm settings and Python environment
+.idea/
+.venv/
+
+# Include our audit sample for testing
+!data/payroll-audit-raw.log
