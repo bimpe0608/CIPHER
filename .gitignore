@@ -228,3 +228,4 @@ __marimo__/
 
 # Include our audit sample for testing
 !data/payroll-audit-raw.log
+
