@@ -1,0 +1,6 @@
+Nov 11 10:00:00 Ubuntu sshd-session: Failed password for admin from 192.168.1.8 port 36600 ssh2
+Nov 11 10:10:00 Ubuntu sshd-session: Failed password for admin from 192.168.1.8 port 36610 ssh2
+Nov 11 10:20:00 Ubuntu sshd-session: Failed password for admin from 192.168.1.8 port 36620 ssh2
+Nov 11 10:30:00 Ubuntu sshd-session: Failed password for admin from 192.168.1.8 port 36630 ssh2
+Nov 11 10:40:00 Ubuntu sshd-session: Failed password for admin from 192.168.1.8 port 36640 ssh2
+Nov 11 11:00:00 Ubuntu sshd-session: Accepted password for admin from 192.168.1.8 port 36650 ssh2
