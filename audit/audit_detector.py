@@ -77,7 +77,7 @@ for event_id in events:
 #                 print(record)
 
 protected_file = "/root/payroll-demo.txt"
-allowed_user_ids = ["1000"]  # ade's user ID
+allowed_user_ids = ["1000"]  # admin user ID
 alert_count = 0
 
 for event_id in events:
