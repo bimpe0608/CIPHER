@@ -1,5 +1,7 @@
-# Store the location of the log file
-log_file = "data/payroll-audit-raw.log"
+from pathlib import Path
+
+# Find the log in the data folder in the audit folder.
+log_file = Path(__file__).resolve().parent / "data" / "payroll-audit-raw.log"
 
 # Create an empty list to store the records
 records = []
