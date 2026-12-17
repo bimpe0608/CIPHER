@@ -391,14 +391,25 @@ for ip, attempts in account_attempts_by_ip.items():
 
 print("\n--- SSH-04: FAILED LOGINS FOLLOWED BY SUCCESS ---")
 
-# Track IP and username combinations that have already generated an alert
-alerted_accounts = set()
-
 # Examine successful login events from each source IP
 for ip, successful_attempts in successful_logins_by_ip.items():
 
+    # Sort successful login events chronologically
+    successful_attempts.sort(key=lambda item: item[1])
+
     # Examine each successful login individually
     for successful_username, successful_timestamp in successful_attempts:
+
+        # Find earlier successful logins for the same username
+        previous_successes = [
+            timestamp
+            for username, timestamp in successful_attempts
+            if username == successful_username
+            and timestamp < successful_timestamp
+        ]
+
+        # Identify the most recent previous successful login
+        previous_success = max(previous_successes, default=None)
 
         # Retrieve failed login attempts from the same source IP
         failed_attempts = account_attempts_by_ip.get(ip, [])
@@ -409,9 +420,13 @@ for ip, successful_attempts in successful_logins_by_ip.items():
         # Examine the failed attempts from this IP
         for failed_username, failed_timestamp in failed_attempts:
 
-            # Check whether the username matches and the failure occurred before success
+            # Check whether the username matches and failure occurred before success
             if (failed_username == successful_username
                     and failed_timestamp < successful_timestamp):
+
+                # Ignore failures occurring before the previous successful login
+                if previous_success is not None and failed_timestamp <= previous_success:
+                    continue
 
                 # Calculate the time difference between failure and success
                 time_difference = successful_timestamp - failed_timestamp
@@ -421,9 +436,8 @@ for ip, successful_attempts in successful_logins_by_ip.items():
                     matching_failures.append(failed_timestamp)
 
         # Check whether the required number of failures occurred
-        if (len(matching_failures) >= SUCCESS_AFTER_FAILURE_THRESHOLD
-        and (ip, successful_username) not in alerted_accounts):
-            
+        if len(matching_failures) >= SUCCESS_AFTER_FAILURE_THRESHOLD:
+
             # Store the SSH-04 detection as a structured alert
             alerts.append({
                 "rule_id": "SSH-04",
@@ -435,9 +449,6 @@ for ip, successful_attempts in successful_logins_by_ip.items():
                 "window_start": min(matching_failures).isoformat(),
                 "window_end": successful_timestamp.isoformat()
             })
-            
-            # Record this IP and username combination to prevent duplicate alerts
-            alerted_accounts.add((ip, successful_username))
 
             print("\n[WARNING] Possible SSH Authentication Success After Repeated Failures")
             print("Source IP:", ip)
@@ -446,8 +457,6 @@ for ip, successful_attempts in successful_logins_by_ip.items():
             print("Successful Login Time:", successful_timestamp)
             print("Time Window: 60 minutes")
             print("Recommendation: Investigate the authentication sequence and verify whether the login was legitimate.")
-
-            # Stop checking after detecting suspicious activity for this successful login
             
 # ==========================================
 # SSH-05 DETECTION SIGNATURE
