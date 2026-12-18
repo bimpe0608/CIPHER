@@ -1,124 +1,155 @@
+import argparse
 from pathlib import Path
 
-# Find the log in the data folder in the audit folder.
-log_file = Path(__file__).resolve().parent / "data" / "payroll-audit-raw.log"
 
-# Create an empty list to store the records
-records = []
-
-# Open the file for reading
-with open(log_file, "r", encoding="utf-8") as file:
-    for line in file:
-
-        # Remove spaces and newline characters from the ends
-        line = line.strip()
-
-        # Only keep lines that are not empty
-        if line:
-            records.append(line)
-
-print("Audit records loaded:", len(records))
-
-# Store related records together under their event ID
-events = {}
-
-for record in records:
-    if "msg=audit(" in record:
-
-        # Extract the timestamp and event number
-        after_marker = record.split("msg=audit(", 1)[1]
-        event_id = after_marker.split(")", 1)[0]
-
-        # Start a list for an event we have not seen before
-        if event_id not in events:
-            events[event_id] = []
-
-        # Put this record into the matching event's list
-        events[event_id].append(record)
-
-print("Audit events found:", len(events))
-
-for event_id in events:
-    print("Event:", event_id, "| Records:", len(events[event_id]))
-
-# # Go through each event
-# for event_id in events:
-#     # Go through each event
-#     for event_id in events:
-#
-#         # Examine the records belonging to this event
-#         for record in events[event_id]:
-#
-#             # Only examine the system call record
-#             if record.startswith("type=SYSCALL "):
-#
-#                 # Store field names and their values
-#                 fields = {}
-#
-#                 # Separate the record into pieces at whitespace
-#                 for piece in record.split():
-#
-#                     # Look for pieces such as auid=1001
-#                     if "=" in piece:
-#                         name, value = piece.split("=", 1)
-#                         fields[name] = value
-#
-#                 # Get the details we need
-#                 login_user = fields.get("auid", "unknown")
-#                 effective_user = fields.get("euid", "unknown")
-#                 success = fields.get("success", "unknown")
-#
-#                 # Display those details for this event
-#                 print("Event:", event_id)
-#                 print("Login user ID:", login_user)
-#                 print("Effective user ID:", effective_user)
-#                 print("Success:", success)
-#                 print()
-#             elif record.startswith("type=PATH "):
-#                 print("File record for event:", event_id)
-#                 print(record)
-
-protected_file = "/root/payroll-demo.txt"
-allowed_user_ids = ["1000"]  # admin user ID
-alert_count = 0
-
-for event_id in events:
-    fields = {}
-    found_protected_file = False
-
-    # Gather the details for this event.
-    for record in events[event_id]:
-        if record.startswith("type=SYSCALL "):
-            for piece in record.split():
-                if "=" in piece:
-                    name, value = piece.split("=", 1)
-                    fields[name] = value
-
-        elif record.startswith("type=PATH "):
-            if f' name="{protected_file}"' in record:
-                found_protected_file = True
-
-    login_user = fields.get("auid", "")
-    is_file_open = fields.get("SYSCALL") == "openat" or (
-        fields.get("arch") == "c00000b7" and fields.get("syscall") == "56"
-    )
-
-    # Check the rule after reading all the records for this event.
-    if (
-        found_protected_file
-        and is_file_open
-        and fields.get("success") == "yes"
-        and fields.get("euid") == "0"
-        and login_user.isdecimal()
-        and login_user != "4294967295"
-        and login_user not in allowed_user_ids
-    ):
-        alert_count += 1
-        print("AUDIT-01 | Unexpected privileged file access")
-        print("Event:", event_id, "| Login user ID:", login_user)
-        print("File:", protected_file)
-
-print("Total audit alerts:", alert_count)
+DATA_DIR = Path(__file__).resolve().parent / "data"
+SAMPLES = {
+    "audit01": (DATA_DIR / "payroll-audit-raw.log", "/root/payroll-demo.txt"),
+    "audit02": (
+        DATA_DIR / "payroll-delete-raw.log",
+        "/home/ade/cipher-audit02.BaJimF/payroll-register.txt",
+    ),
+}
+DEFAULT_SAMPLE = "audit02"
+DEFAULT_LOG, PROTECTED_FILE = SAMPLES[DEFAULT_SAMPLE]
+ALLOWED_USER_IDS = ["1000"]
 
 
+def analyse_audit(log_file=DEFAULT_LOG, show_summary=False, *, protected_file=None):
+    if protected_file is None:
+        protected_file = PROTECTED_FILE
+    records = []
+    with open(log_file, "r", encoding="utf-8") as file:
+        for line in file:
+            line = line.strip()
+            if line:
+                records.append(line)
+
+    # Group the records that describe the same audit event.
+    events = {}
+    for record in records:
+        if "msg=audit(" in record:
+            after_marker = record.split("msg=audit(", 1)[1]
+            event_id = after_marker.split(")", 1)[0]
+            if event_id not in events:
+                events[event_id] = []
+            events[event_id].append(record)
+
+    if show_summary:
+        print("Audit records loaded:", len(records))
+        print("Audit events found:", len(events))
+        for event_id, event_records in events.items():
+            print("Event:", event_id, "| Records:", len(event_records))
+
+    alerts = []
+    for event_id, event_records in events.items():
+        fields = {}
+        found_protected_file = False
+        found_deleted_path = False
+
+        for record in event_records:
+            if record.startswith("type=SYSCALL "):
+                for piece in record.split():
+                    if "=" in piece:
+                        name, value = piece.split("=", 1)
+                        fields[name] = value
+
+            elif record.startswith("type=PATH "):
+                pieces = record.split()
+                if f'name="{protected_file}"' in pieces or f"name={protected_file}" in pieces:
+                    found_protected_file = True
+                    if "nametype=DELETE" in pieces:
+                        found_deleted_path = True
+
+        login_user = fields.get("auid", "")
+        is_arm64 = fields.get("arch") == "c00000b7"
+        syscall = fields.get("syscall")
+        syscall_name = fields.get("SYSCALL", syscall)
+        is_file_open = syscall_name == "openat" or (is_arm64 and syscall == "56")
+        is_file_delete = syscall_name in ("unlink", "unlinkat") or (
+            is_arm64 and syscall == "35"
+        )
+
+        if (
+            found_protected_file
+            and is_file_open
+            and fields.get("success") == "yes"
+            and fields.get("euid") == "0"
+            and login_user.isdecimal()
+            and login_user != "4294967295"
+            and login_user not in ALLOWED_USER_IDS
+        ):
+            rule_id = "AUDIT-01"
+            message = "Unexpected privileged file access"
+        elif found_deleted_path and is_file_delete and fields.get("success") == "yes":
+            rule_id = "AUDIT-02"
+            message = "Protected file deleted"
+        else:
+            continue
+
+        operation = syscall_name
+        if syscall_name == syscall and is_arm64:
+            if is_file_open:
+                operation = "openat"
+            elif is_file_delete:
+                operation = "unlinkat"
+
+        alerts.append({
+            "rule_id": rule_id,
+            "message": message,
+            "event_id": event_id,
+            "login_user_id": login_user or None,
+            "file_path": protected_file,
+            "effective_user_id": fields.get("euid"),
+            "operation": operation,
+            "result": "Success",
+        })
+
+    return alerts
+
+
+def format_audit_alert(alert):
+    login_user = alert["login_user_id"]
+    if login_user in ("4294967295", "-1", "unset"):
+        login_user = "Unset"
+    effective_user = alert["effective_user_id"]
+    if effective_user == "0":
+        effective_user = "0 (root)"
+
+    details = [
+        ("File", alert["file_path"]),
+        ("Login UID", login_user or "Unknown"),
+        ("Effective UID", effective_user or "Unknown"),
+        ("Operation", alert["operation"]),
+        ("Result", alert["result"]),
+    ]
+    if alert["rule_id"] == "AUDIT-01":
+        details.append(("Policy match", "Login UID outside the approved list"))
+
+    details.extend([
+        ("Audit event ID", alert["event_id"]),
+        ("Evidence", "SYSCALL and PATH records"),
+    ])
+    lines = [f"{alert['rule_id']} | {alert['message']}", ""]
+    for label, value in details:
+        lines.append(f"{label:<17}{value}")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Replay a saved audit sample.")
+    parser.add_argument("--sample", choices=SAMPLES, default=DEFAULT_SAMPLE)
+    args = parser.parse_args()
+
+    log_file, protected_file = SAMPLES[args.sample]
+    try:
+        alerts = analyse_audit(log_file, show_summary=True, protected_file=protected_file)
+    except OSError as error:
+        parser.exit(1, f"Cannot read audit sample: {error}\n")
+    for alert in alerts:
+        print()
+        print(format_audit_alert(alert))
+    if alerts:
+        print()
+    print("Total audit alerts:", len(alerts))
 
