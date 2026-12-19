@@ -1,0 +1,6 @@
+type=CONFIG_CHANGE msg=audit(1797646603.620:2010): auid=1000 ses=3 subj=unconfined op=add_rule key="cipher_delete" list=4 res=1AUID="ade"
+type=SYSCALL msg=audit(1797646603.620:2010): arch=c00000b7 syscall=206 success=yes exit=1096 a0=4 a1=fffff6fb09c0 a2=448 a3=0 items=1 ppid=45438 pid=45439 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts2 ses=3 comm="auditctl" exe="/usr/sbin/auditctl" subj=unconfined key=(null)ARCH=aarch64 SYSCALL=sendto AUID="ade" UID="root" GID="root" EUID="root" SUID="root" FSUID="root" EGID="root" SGID="root" FSGID="root"
+type=SOCKADDR msg=audit(1797646603.620:2010): saddr=100000000000000000000000SADDR={ saddr_fam=netlink nlnk-fam=16 nlnk-pid=0 }
+type=CWD msg=audit(1797646603.620:2010): cwd="/home/ade"
+type=PATH msg=audit(1797646603.620:2010): item=0 name="/home/ade/cipher-audit02" inode=657468 dev=08:02 mode=040775 ouid=1000 ogid=1000 rdev=00:00 nametype=NORMAL cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0OUID="ade" OGID="ade"
+type=PROCTITLE msg=audit(1797646603.620:2010): proctitle=617564697463746C002D77002F686F6D652F6164652F6369706865722D61756469743032002D70007761002D6B006369706865725F64656C657465
