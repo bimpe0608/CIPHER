@@ -3,15 +3,15 @@ from pathlib import Path
 
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-SAMPLES = {
+RULE_DEFAULTS = {
     "audit01": (DATA_DIR / "payroll-audit-raw.log", "/root/payroll-demo.txt"),
     "audit02": (
         DATA_DIR / "payroll-delete-raw.log",
-        "/home/ade/cipher-audit02.BaJimF/payroll-register.txt",
+        "/home/ade/cipher-audit02/payroll-register.txt",
     ),
 }
 DEFAULT_SAMPLE = "audit02"
-DEFAULT_LOG, PROTECTED_FILE = SAMPLES[DEFAULT_SAMPLE]
+DEFAULT_LOG, PROTECTED_FILE = RULE_DEFAULTS[DEFAULT_SAMPLE]
 ALLOWED_USER_IDS = ["1000"]
 
 
@@ -137,19 +137,27 @@ def format_audit_alert(alert):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Replay a saved audit sample.")
-    parser.add_argument("--sample", choices=SAMPLES, default=DEFAULT_SAMPLE)
+    parser = argparse.ArgumentParser(description="Analyse a Linux Audit log.")
+    parser.add_argument("--rule", choices=("audit01", "audit02"), required=True)
+    parser.add_argument("--log", type=Path, help="defaults to the saved log for the rule")
+    parser.add_argument("--protected-file", help="defaults to the usual path for the rule")
     args = parser.parse_args()
 
-    log_file, protected_file = SAMPLES[args.sample]
+    default_log, default_protected = RULE_DEFAULTS[args.rule]
+    log_path = args.log or default_log
+    protected_file = args.protected_file or default_protected
+
     try:
-        alerts = analyse_audit(log_file, show_summary=True, protected_file=protected_file)
+        if log_path.stat().st_size == 0:
+            parser.exit(1, f"Audit log is empty: {log_path}\n")
+        alerts = analyse_audit(log_path, show_summary=True, protected_file=protected_file)
     except OSError as error:
-        parser.exit(1, f"Cannot read audit sample: {error}\n")
-    for alert in alerts:
+        parser.exit(1, f"Cannot read audit log: {error}\n")
+
+    rule_id = f"AUDIT-{args.rule[-2:]}"
+    matches = [alert for alert in alerts if alert["rule_id"] == rule_id]
+
+    for alert in matches:
         print()
         print(format_audit_alert(alert))
-    if alerts:
-        print()
-    print("Total audit alerts:", len(alerts))
-
+    print("Total audit alerts:", len(matches))
