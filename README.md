@@ -35,10 +35,12 @@ CIPHER/
 │
 ├── audit/
 │   ├── audit_detector.py
-│   └── data/
-│       ├── payroll-audit-raw.log
-│       └── payroll-delete-raw.log
-│
+│   ├── data/
+│   │   ├── payroll-audit-raw.log
+│   │   └── payroll-delete-raw.log
+│   └── test_logs/
+│       ├── audit01_negative.txt
+│       └── audit02_negative.txt
 ├── README.md
 └── .gitignore
 ```
@@ -75,9 +77,7 @@ The audit module analyses Linux Audit log data and currently implements two dete
 | AUDIT-01 | Unexpected privileged access to a protected payroll file |
 | AUDIT-02 | Deletion of a protected payroll file |
 
-The module analyses audit event information, including user IDs, effective user IDs, system calls, and protected file paths.
-
-The current implementation uses prepared audit log datasets for testing and demonstration.
+The module analyses audit event information, including user IDs, effective user IDs, system calls and protected file paths. Fresh audit logs are generated in a controlled Ubuntu environment during the live demonstration using auditd. Saved captures are also included in the repository, allowing users to run and evaluate the detection module on their own systems without having to reproduce the laboratory environment.
 
 ## Requirements
 
@@ -137,6 +137,21 @@ Run AUDIT-02 only:
 ```bash
 python3 main.py --module audit --audit-rule audit02
 ```
+### Run audit detection using negative test datasets
+
+Run the AUDIT-01 negative test:
+
+```bash
+python3 audit/audit_detector.py --rule audit01 --log audit/test_logs/audit01_negative.txt
+```
+
+Run the AUDIT-02 negative test:
+
+```bash
+python3 audit/audit_detector.py --rule audit02 --log audit/test_logs/audit02_negative.txt
+```
+
+Both negative test datasets are expected to generate zero alerts.
 
 ## Configuration
 
@@ -190,7 +205,19 @@ Testing includes:
 - Distributed login attempts from multiple source IP addresses.
 - Negative scenarios where the detection threshold or conditions are not met.
 
-The audit module includes prepared datasets for testing both audit detection rules.
+The audit module uses positive and negative test datasets derived from genuine Linux audit logs captured in a controlled Ubuntu environment.
+
+Positive testing includes:
+
+- `payroll-audit-raw.log` – unexpected privileged file access.
+- `payroll-delete-raw.log` – deletion of a protected file.
+
+Negative testing includes:
+
+- `audit01_negative.txt` – legitimate privileged file access by an approved administrator.
+- `audit02_negative.txt` – normal audit rule configuration without file deletion.
+
+The negative datasets were extracted from the original audit logs without modifying the recorded event values.
 
 The integrated application has also been tested with both modules running together to verify that their alerts are returned and displayed in a combined output.
 
@@ -198,7 +225,7 @@ The integrated application has also been tested with both modules running togeth
 
 - CIPHER is a prototype developed for educational and demonstration purposes, not a replacement for a full SIEM platform.
 - The SSH module can analyse live SSH authentication events or supplied test log files.
-- The audit module currently analyses prepared audit log datasets rather than continuously monitoring live audit events.
+- The audit module analyses both saved and freshly generated audit logs but does not currently support continuous real-time monitoring of audit events.
 - Detection thresholds are configurable and may require adjustment for different environments.
 - Alerts indicate potentially suspicious behaviour and should not be treated as definitive proof of an attack.
 - SSH-05 is tested using simulated datasets containing multiple source IP addresses.
