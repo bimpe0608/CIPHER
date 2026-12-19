@@ -208,6 +208,6 @@ The integrated application has also been tested with both modules running togeth
 CIPHER was developed collaboratively.
 
 - **SSH Detection Module and application integration:** Krishna Kunwar
-- **Linux Audit Detection Module:** Kehinde Adebimpe Adeyinminu
+- **Linux Audit Detection Module and application integration:** Kehinde Adebimpe Adeyinminu
 
 Both contributors worked on developing and testing their respective modules as part of the integrated CIPHER project.
