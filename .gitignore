@@ -226,6 +226,7 @@ __marimo__/
 .idea/
 .venv/
 
-# Include our audit sample for testing
-!data/payroll-audit-raw.log
-
+# Local development backups
+main_before_integration.py
+ssh/ssh_parser_before_cli.py
+config/settings_backup.json
