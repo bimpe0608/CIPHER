@@ -47,11 +47,21 @@ def run_audit(rule_choice):
         # Get the default log and protected file
         log_file, protected_file = audit_detector.RULE_DEFAULTS[name]
 
-        # Analyse the audit log
-        found = audit_detector.analyse_audit(
-            log_file,
-            protected_file=protected_file
-        )
+        # Analyse the audit log, skipping this rule if the log is missing,
+        # unreadable or empty so the rest of CIPHER can still finish
+        try:
+            if log_file.stat().st_size == 0:
+                print(f"\nSkipped {name}: audit log is empty ({log_file.name})")
+                continue
+
+            found = audit_detector.analyse_audit(
+                log_file,
+                protected_file=protected_file
+            )
+
+        except OSError as error:
+            print(f"\nSkipped {name}: cannot read audit log ({error})")
+            continue
 
         # Keep alerts belonging to the selected rule
         rule_id = f"AUDIT-{name[-2:]}"
